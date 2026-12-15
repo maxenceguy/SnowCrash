@@ -1,0 +1,9 @@
+# Pas de binaires dans le dépôt (exigence du sujet)
+*.o
+*.out
+*.exe
+hiro
+# Appliance VirtualBox
+*.ova
+*.vdi
+*.vmdk
