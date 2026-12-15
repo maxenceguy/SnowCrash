@@ -1,27 +1,27 @@
 # Level02 → Level03
 
-## Objectif
-Lire le flag de `flag02`, qui devient le mot de passe de `level03`.
+## Goal
+Read `flag02`'s flag, which becomes the password for `level03`.
 
-## 1. Reconnaissance
+## 1. Recon
 ```
 whoami            # level02
 cat README        # "A Kourier never loses a package. Even after delivery."
 ```
-Le README donne le thème : **kourier** (coursier) et l’idée qu’un colis
-reste quelque part **même après livraison** → chercher une trace / fichier
-temporaire laissé derrière, pas seulement le binaire.
+The README gives the theme: **kourier** (courier) and the idea that a package
+stays somewhere **even after delivery** → look for a leftover trace / temp
+file, not just the binary.
 
-Comme aux niveaux précédents, le challenge est sous `/opt/snowcrash/` :
+As in previous levels, the challenge lives under `/opt/snowcrash/`:
 
 ```
 ls -la /opt/snowcrash/level02/
 # -rwxr-xr-x  1 root root 26696 ... kourier
 ```
 
-## 2. Inspecter le binaire avec strings
-Plutôt que de lancer tout de suite, on extrait les chaînes liées à kourier
-(chemins, configs, fichiers temporaires) :
+## 2. Inspect the binary with strings
+Rather than running it right away, extract the kourier-related strings
+(paths, configs, temp files):
 
 ```
 strings /opt/snowcrash/level02/kourier | grep kourier
@@ -31,19 +31,19 @@ strings /opt/snowcrash/level02/kourier | grep kourier
 # /var/run/kourier_manifest.db
 # kourier.c
 ```
-L’indice du README (“even after delivery”) colle avec
-**`/tmp/kourier_delivery.tmp`** : un fichier de livraison encore présent.
+The README hint ("even after delivery") matches
+**`/tmp/kourier_delivery.tmp`**: a delivery file still present.
 
-## 3. Lire le fichier temporaire
+## 3. Read the temp file
 ```
 cat /tmp/kourier_delivery.tmp
 # qi0mauch9ahksha8b6dfe3p0kq
 ```
-Le “colis” n’a pas été nettoyé après livraison : le flag est dedans.
+The "package" was not cleaned up after delivery: the flag is inside.
 
-## 4. Confirmation
+## 4. Confirm
 ```
-ssh level03@<ip> -p 4242               # mot de passe = le contenu du .tmp, OK
+ssh level03@<ip> -p 4242               # password = the content of the .tmp, OK
 ```
 
 ## Flag
@@ -51,13 +51,12 @@ ssh level03@<ip> -p 4242               # mot de passe = le contenu du .tmp, OK
 qi0mauch9ahksha8b6dfe3p0kq
 ```
 
-## Vulnérabilité & correctif
-Données sensibles (token / flag) écrites dans un fichier temporaire world-readable
-sous `/tmp`, et non effacées après usage. N’importe quel utilisateur local peut
-les lire.
+## Vulnerability & fix
+Sensitive data (token / flag) written to a world-readable temporary file under
+`/tmp`, and not erased after use. Any local user can read it.
 
-Correctif : ne pas laisser de secrets dans `/tmp` ; utiliser un fichier à
-permissions strictes (0600, propriétaire restreint), l’effacer après usage
-(`unlink` immédiat), ou passer par un mécanisme de secrets / mémoire uniquement.
-Leçon : le README pointe souvent vers un artefact *laissé derrière* (processus,
-fichier tmp, log), pas forcément vers le reverse du binaire.
+Fix: do not leave secrets in `/tmp`; use a file with strict permissions (0600,
+restricted owner), erase it after use (immediate `unlink`), or keep it only in
+a secrets mechanism / memory. Lesson: the README often points to an artifact
+*left behind* (process, tmp file, log), not necessarily to reversing the
+binary.

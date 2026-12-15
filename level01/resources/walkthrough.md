@@ -1,52 +1,51 @@
 # Level01 → Level02
 
-## Objectif
-Lire le flag de `flag01`, qui devient le mot de passe de `level02`.
+## Goal
+Read `flag01`'s flag, which becomes the password for `level02`.
 
-## 1. Reconnaissance
+## 1. Recon
 ```
 whoami            # level01
-cat README        # "Gargoyles never stop collecting."  (thème : surveillance)
+cat README        # "Gargoyles never stop collecting."  (theme: surveillance)
 find / -user flag01 2>/dev/null
-# /proc/735...                         <-- un PROCESSUS appartient à flag01
-# /home/flag01                         <-- pas d'accès
-# /sys/fs/cgroup/.../gargoyle.service  <-- un service "gargoyle"
+# /proc/735...                         <-- a PROCESS belongs to flag01
+# /home/flag01                         <-- no access
+# /sys/fs/cgroup/.../gargoyle.service  <-- a "gargoyle" service
 ```
-Indice clé : flag01 possède un **processus en cours d'exécution** (/proc/735),
-pas seulement des fichiers.
+Key hint: flag01 owns a **running process** (/proc/735), not just files.
 
-## 2. Le binaire : une fausse piste
+## 2. The binary: a false trail
 ```
 ls -l /opt/snowcrash/level01/gargoyle   # -rwxr-xr-x root root
-file / strings / objdump sur gargoyle
+file / strings / objdump on gargoyle
 ```
-Le binaire est un démon de télémétrie (capteurs, chiffrement XOR, uplink).
-`strings`/`objdump` sortent des centaines de lignes (sections .rodata, crypto,
-canaux "financial/realtime", "biometric/thermal"...). => DÉCOR, pas la solution.
-Le lancer directement donne "Floating point exception" (aucun argument).
+The binary is a telemetry daemon (sensors, XOR crypto, uplink).
+`strings`/`objdump` dump hundreds of lines (.rodata sections, crypto,
+channels "financial/realtime", "biometric/thermal"...). => DECOY, not the
+solution. Running it directly gives "Floating point exception" (no argument).
 
-## 3. La vraie faille : le processus en cours
+## 3. The real flaw: the running process
 ```
 ps hax | grep gargoyle
 # 735 ? S 0:00 /opt/snowcrash/level01/gargoyle kooda7puivaav1idi4f57q8iq0
 ```
-Le démon tourne EN TANT QUE flag01 (process 735), lancé avec un argument en
-ligne de commande. Dans main(): setenv("TOKEN", argv[1]) + crypto_init(argv[1]).
+The daemon runs AS flag01 (process 735), launched with a command-line
+argument. In main(): setenv("TOKEN", argv[1]) + crypto_init(argv[1]).
 
-VULNÉRABILITÉ : un secret passé en argument de ligne de commande est lisible
-par TOUS les utilisateurs via `ps` ou /proc/<pid>/cmdline.
+VULNERABILITY: a secret passed as a command-line argument is readable by
+EVERY user via `ps` or /proc/<pid>/cmdline.
 
-## 4. Extraction propre (pour la défense)
+## 4. Clean extraction (for the defensive write-up)
 ```
-ps -ww -C gargoyle -o args=            # ligne complète, non tronquée
-# ou :
+ps -ww -C gargoyle -o args=            # full, untruncated line
+# or:
 cat /proc/735/cmdline | tr '\0' '\n'
 ```
-Token / flag : kooda7puivaav1idi4f57q8iq0
+Token / flag: kooda7puivaav1idi4f57q8iq0
 
-## 5. Confirmation
+## 5. Confirm
 ```
-ssh level02@<ip> -p 4242               # mot de passe = le token, OK
+ssh level02@<ip> -p 4242               # password = the token, OK
 ```
 
 ## Flag
@@ -54,12 +53,12 @@ ssh level02@<ip> -p 4242               # mot de passe = le token, OK
 kooda7puivaav1idi4f57q8iq0
 ```
 
-## Vulnérabilité & correctif
-Secret (clé/token) passé en argument de ligne de commande d'un processus
-privilégié : visible de tous via `ps` / `/proc/<pid>/cmdline`. Le binaire
-élaboré n'est qu'un leurre pour détourner vers le désassemblage.
+## Vulnerability & fix
+A secret (key/token) passed as a command-line argument of a privileged
+process is visible to everyone via `ps` / `/proc/<pid>/cmdline`. The elaborate
+binary is just a lure meant to divert you into disassembly.
 
-Correctif : ne jamais passer un secret en argument ; le lire depuis un fichier
-à permissions restreintes, une variable d'environnement protégée, stdin, ou un
-secret manager. Leçon : inspecter le SYSTÈME autour du binaire (processus,
-/proc, services) avant de plonger dans le désassemblage.
+Fix: never pass a secret as an argument; read it from a restricted-permission
+file, a protected environment variable, stdin, or a secret manager. Lesson:
+inspect the SYSTEM around the binary (processes, /proc, services) before diving
+into disassembly.
